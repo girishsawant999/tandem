@@ -309,15 +309,22 @@ textarea::placeholder {
   margin-top: 10px;
 }
 .model,
-.shortcut {
+.shortcut,
+.web-search-toggle {
   font-size: 12px;
   color: var(--muted);
+}
+.composer-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
 }
 .send-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: flex-start;
   gap: 10px;
   margin-left: auto;
 }
@@ -328,8 +335,6 @@ textarea::placeholder {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  color: var(--muted);
-  font-size: 13px;
   white-space: nowrap;
   cursor: pointer;
 }
@@ -367,6 +372,20 @@ button:disabled {
   opacity: 0.55;
   cursor: wait;
 }
+#send {
+  height: 40px;
+}
+.send-icon,
+.send-loading {
+  display: none;
+  width: 20px;
+  height: 20px;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
 #error {
   color: #a22e2e;
   margin: 10px 0 0;
@@ -400,6 +419,35 @@ button:disabled {
   }
 }
 @media (max-width: 540px) {
+  #send {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    min-width: 32px;
+    padding: 0;
+  }
+  .send-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+  #send:not(:disabled) .send-icon,
+  #send:disabled .send-loading {
+    display: block;
+  }
+  .send-loading {
+    animation: spin 1s linear infinite;
+  }
+  .shortcut {
+    display: none;
+  }
   .chat {
     padding: 18px 16px 16px;
   }
@@ -408,6 +456,11 @@ button:disabled {
   }
   h2 {
     font-size: 23px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .send-loading {
+    animation: none;
   }
 }
 

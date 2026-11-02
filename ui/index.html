@@ -69,14 +69,26 @@
           autofocus
         ></textarea>
         <div class="composer-footer">
-          <span class="model">gpt-oss-20b</span>
-          <div class="send-actions">
+          <div class="composer-options">
+            <span class="model">gpt-oss-20b</span>
+            <span>•</span>
             <label class="web-search-toggle" for="web-search">
               <input id="web-search" type="checkbox" />
               <span>Web search</span>
             </label>
+          </div>
+          <div class="send-actions">
             <span id="send-shortcut" class="shortcut">Ctrl / Cmd + Enter</span>
-            <button id="send" type="submit">Send</button>
+            <button id="send" type="submit">
+              <span class="send-label">Send</span>
+              <svg class="send-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3.714 3.048a.5.5 0 0 0-.683.627l2.843 7.627a2 2 0 0 1 0 1.396l-2.842 7.627a.5.5 0 0 0 .682.627l18-8.5a.5.5 0 0 0 0-.904z" />
+                <path d="M6 12h16" />
+              </svg>
+              <svg class="send-loading" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 2a10 10 0 1 0 10 10" />
+              </svg>
+            </button>
           </div>
         </div>
       </form>

@@ -3,6 +3,7 @@ const form = document.querySelector("#chat-form");
 const input = document.querySelector("#message");
 const webSearch = document.querySelector("#web-search");
 const send = document.querySelector("#send");
+const sendLabel = send.querySelector(".send-label");
 const newChat = document.querySelector("#new-chat");
 const messages = document.querySelector("#messages");
 const error = document.querySelector("#error");
@@ -30,7 +31,7 @@ async function minimizeContext() {
   )
     return;
 
-  send.textContent = "Condensing...";
+  sendLabel.textContent = "Condensing...";
   announcement.textContent = "Condensing earlier conversation.";
   const response = await fetch("/context/minimize", {
     method: "POST",
@@ -65,7 +66,7 @@ async function minimizeContext() {
     history.splice(0, history.length, ...result.history);
     contextSummary = result.summary;
   }
-  send.textContent = "Thinking...";
+  sendLabel.textContent = "Thinking...";
 }
 
 newChat.addEventListener("click", () => {
@@ -272,7 +273,7 @@ form.addEventListener("submit", async (event) => {
   send.disabled = true;
   newChat.disabled = true;
   webSearch.disabled = true;
-  send.textContent = "Thinking...";
+  sendLabel.textContent = "Thinking...";
   messages.setAttribute("aria-busy", "true");
   error.hidden = true;
   announcement.textContent = "Waiting for response.";
@@ -305,7 +306,7 @@ form.addEventListener("submit", async (event) => {
       received = true;
       replyText += event.text;
       renderAssistantText(reply, replyText);
-      send.textContent = "Responding...";
+      sendLabel.textContent = "Responding...";
       thinkingLabel.textContent = "Reasoning";
     } else if (event.type === "done") {
       completed = true;
@@ -378,7 +379,7 @@ form.addEventListener("submit", async (event) => {
     send.disabled = false;
     newChat.disabled = false;
     webSearch.disabled = false;
-    send.textContent = "Send";
+    sendLabel.textContent = "Send";
     messages.setAttribute("aria-busy", "false");
     input.focus();
     checkHealth();
