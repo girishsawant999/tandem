@@ -1,6 +1,7 @@
 
 const form = document.querySelector("#chat-form");
 const input = document.querySelector("#message");
+const webSearch = document.querySelector("#web-search");
 const send = document.querySelector("#send");
 const newChat = document.querySelector("#new-chat");
 const messages = document.querySelector("#messages");
@@ -13,6 +14,11 @@ const CONTEXT_THRESHOLD_CHARS = 12000;
 const KEEP_RECENT_MESSAGES = 6;
 let contextSummary = "";
 let sending = false;
+
+webSearch.checked = localStorage.getItem("tandem.webSearch") === "true";
+webSearch.addEventListener("change", () => {
+  localStorage.setItem("tandem.webSearch", String(webSearch.checked));
+});
 
 async function minimizeContext() {
   const contextChars =
@@ -265,6 +271,7 @@ form.addEventListener("submit", async (event) => {
   sending = true;
   send.disabled = true;
   newChat.disabled = true;
+  webSearch.disabled = true;
   send.textContent = "Thinking...";
   messages.setAttribute("aria-busy", "true");
   error.hidden = true;
@@ -318,6 +325,7 @@ form.addEventListener("submit", async (event) => {
         history,
         summary: contextSummary,
         stream_events: true,
+        web_search: webSearch.checked,
       }),
       signal: AbortSignal.timeout(120000),
     });
@@ -369,6 +377,7 @@ form.addEventListener("submit", async (event) => {
     sending = false;
     send.disabled = false;
     newChat.disabled = false;
+    webSearch.disabled = false;
     send.textContent = "Send";
     messages.setAttribute("aria-busy", "false");
     input.focus();

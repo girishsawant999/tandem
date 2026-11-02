@@ -2,6 +2,8 @@
 
 Tandem is a browser-based chat app with a FastAPI backend and a Groq-powered language model. The backend serves the chat interface and streams assistant responses to the browser.
 
+Enable **Web search** in the message composer to let the GPT-OSS model use Groq's built-in browser search for a response. The setting is remembered in the browser and can be turned off at any time.
+
 ## Requirements
 
 - Python 3.10 or later
