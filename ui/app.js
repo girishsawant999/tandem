@@ -271,6 +271,7 @@ form.addEventListener("submit", async (event) => {
   if (!message || sending) return;
   sending = true;
   send.disabled = true;
+  send.classList.add("is-loading");
   newChat.disabled = true;
   webSearch.disabled = true;
   sendLabel.textContent = "Thinking...";
@@ -377,6 +378,7 @@ form.addEventListener("submit", async (event) => {
   } finally {
     sending = false;
     send.disabled = false;
+    send.classList.remove("is-loading");
     newChat.disabled = false;
     webSearch.disabled = false;
     sendLabel.textContent = "Send";
