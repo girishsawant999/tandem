@@ -133,6 +133,22 @@ async def minimize_context(request: ContextMinimizeRequest):
 async def health():
     return {"status": "ok"}
 
+
+@app.get("/models")
+async def list_models():
+    try:
+        response = await groq_client.models.list()
+    except APIError:
+        raise HTTPException(status_code=502, detail="Available models could not be loaded.") from None
+
+    models = [
+        {"id": model.id, "name": model.id}
+        for model in response.data
+        if getattr(model, "active", True) and getattr(model, "type", "chat") == "chat"
+    ]
+    return {"models": models}
+
+
 @app.post("/chat")
 async def chat(request: ChatRequest):
     if request.web_search and not request.model.startswith("openai/gpt-oss-"):

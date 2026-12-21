@@ -2,6 +2,7 @@
 const form = document.querySelector("#chat-form");
 const input = document.querySelector("#message");
 const webSearch = document.querySelector("#web-search");
+const modelPicker = document.querySelector("#model");
 const send = document.querySelector("#send");
 const sendLabel = send.querySelector(".send-label");
 const newChat = document.querySelector("#new-chat");
@@ -15,13 +16,73 @@ const CONTEXT_THRESHOLD_CHARS = 12000;
 const KEEP_RECENT_MESSAGES = 6;
 let contextSummary = "";
 let sending = false;
+let modelsLoaded = false;
+const DEFAULT_MODEL = "openai/gpt-oss-20b";
 
 webSearch.checked = localStorage.getItem("tandem.webSearch") === "true";
 webSearch.addEventListener("change", () => {
   localStorage.setItem("tandem.webSearch", String(webSearch.checked));
 });
 
-async function minimizeContext() {
+updateWebSearchAvailability();
+
+function updateWebSearchAvailability() {
+  webSearch.disabled =
+    sending || !modelPicker.value.startsWith("openai/gpt-oss-");
+}
+
+modelPicker.addEventListener("change", () => {
+  localStorage.setItem("tandem.model", modelPicker.value);
+  updateWebSearchAvailability();
+});
+
+async function loadModels() {
+  try {
+    const response = await fetch("/models", {
+      cache: "no-store",
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!response.ok) throw new Error(`Request failed (${response.status}).`);
+    const data = await response.json();
+    if (
+      !Array.isArray(data.models) ||
+      data.models.some(
+        (model) =>
+          typeof model.id !== "string" ||
+          !model.id ||
+          typeof model.name !== "string",
+      )
+    )
+      throw new Error("The model list was invalid.");
+    if (!data.models.length) throw new Error("No chat models are available.");
+
+    const savedModel = localStorage.getItem("tandem.model");
+    const selectedModel = data.models.some((model) => model.id === savedModel)
+      ? savedModel
+      : data.models.some((model) => model.id === DEFAULT_MODEL)
+        ? DEFAULT_MODEL
+        : data.models[0].id;
+    modelPicker.replaceChildren(
+      ...data.models.map((model) => {
+        const option = document.createElement("option");
+        option.value = model.id;
+        option.textContent = model.name;
+        return option;
+      }),
+    );
+    modelPicker.value = selectedModel;
+    localStorage.setItem("tandem.model", selectedModel);
+    modelsLoaded = true;
+    modelPicker.disabled = sending;
+    updateWebSearchAvailability();
+  } catch (failure) {
+    modelPicker.disabled = true;
+    error.textContent = `Could not load available models: ${failure.message}`;
+    error.hidden = false;
+  }
+}
+
+async function minimizeContext(model) {
   const contextChars =
     [...contextSummary].length +
     history.reduce((total, message) => total + [...message.content].length, 0);
@@ -39,6 +100,7 @@ async function minimizeContext() {
     body: JSON.stringify({
       history,
       summary: contextSummary,
+      model,
       threshold_chars: CONTEXT_THRESHOLD_CHARS,
       keep_recent_messages: KEEP_RECENT_MESSAGES,
     }),
@@ -150,12 +212,70 @@ function appendInlineMarkdown(container, text) {
   }
 }
 
+function parseTableRow(line) {
+  const cells = line
+    .trim()
+    .replace(/^\|/, "")
+    .replace(/\|$/, "")
+    .split(/(?<!\\)\|/);
+  return cells.map((cell) => cell.trim());
+}
+
+function isTableSeparator(line) {
+  const cells = parseTableRow(line);
+  return cells.length > 0 && cells.every((cell) => /^:?-{3,}:?$/.test(cell));
+}
+
+function appendTable(container, headerLine, separatorLine, bodyRows) {
+  const headers = parseTableRow(headerLine);
+  const wrapper = document.createElement("div");
+  wrapper.className = "table-wrapper";
+  const table = document.createElement("table");
+  const thead = document.createElement("thead");
+  const headerRow = document.createElement("tr");
+
+  const alignments = parseTableRow(separatorLine).map((cell) =>
+    cell.startsWith(":") && cell.endsWith(":")
+      ? "center"
+      : cell.endsWith(":")
+        ? "right"
+        : "left",
+  );
+  for (const [index, text] of headers.entries()) {
+    const cell = document.createElement("th");
+    cell.scope = "col";
+    cell.style.textAlign = alignments[index] || "left";
+    appendInlineMarkdown(cell, text);
+    headerRow.append(cell);
+  }
+  thead.append(headerRow);
+  table.append(thead);
+
+  const body = document.createElement("tbody");
+  for (const line of bodyRows) {
+    const cells = parseTableRow(line);
+    const row = document.createElement("tr");
+    for (let index = 0; index < headers.length; index += 1) {
+      const cell = document.createElement("td");
+      appendInlineMarkdown(cell, cells[index] || "");
+      cell.style.textAlign = alignments[index] || "left";
+      row.append(cell);
+    }
+    body.append(row);
+  }
+  table.append(body);
+  wrapper.append(table);
+  container.append(wrapper);
+}
+
 function appendMarkdown(container, text) {
   let paragraph;
   let list;
   let listType;
+  const lines = text.split("\n");
 
-  for (const line of text.split("\n")) {
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index];
     const heading = line.match(/^ {0,3}(#{1,6})\s+(.+?)\s*#*\s*$/);
     const item = line.match(/^\s*([-*+]\s+|\d+[.)]\s+)(.*)$/);
 
@@ -163,6 +283,29 @@ function appendMarkdown(container, text) {
       paragraph = undefined;
       list = undefined;
       listType = undefined;
+      continue;
+    }
+
+    if (
+      line.includes("|") &&
+      index + 1 < lines.length &&
+      isTableSeparator(lines[index + 1])
+    ) {
+      paragraph = undefined;
+      list = undefined;
+      listType = undefined;
+      const rows = { separator: lines[index + 1], content: [] };
+      index += 2;
+      while (
+        index < lines.length &&
+        lines[index].includes("|") &&
+        lines[index].trim()
+      ) {
+        rows.content.push(lines[index]);
+        index += 1;
+      }
+      appendTable(container, line, rows.separator, rows.content);
+      index -= 1;
       continue;
     }
 
@@ -269,11 +412,15 @@ form.addEventListener("submit", async (event) => {
   event.preventDefault();
   const message = input.value.trim();
   if (!message || sending) return;
+  const model = modelPicker.value;
+  const searchEnabled =
+    webSearch.checked && model.startsWith("openai/gpt-oss-");
   sending = true;
   send.disabled = true;
   send.classList.add("is-loading");
   newChat.disabled = true;
-  webSearch.disabled = true;
+  modelPicker.disabled = true;
+  updateWebSearchAvailability();
   sendLabel.textContent = "Thinking...";
   messages.setAttribute("aria-busy", "true");
   error.hidden = true;
@@ -318,7 +465,7 @@ form.addEventListener("submit", async (event) => {
   }
 
   try {
-    await minimizeContext();
+    await minimizeContext(model);
     const response = await fetch("/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -326,8 +473,9 @@ form.addEventListener("submit", async (event) => {
         message,
         history,
         summary: contextSummary,
+        model,
         stream_events: true,
-        web_search: webSearch.checked,
+        web_search: searchEnabled,
       }),
       signal: AbortSignal.timeout(120000),
     });
@@ -380,7 +528,8 @@ form.addEventListener("submit", async (event) => {
     send.disabled = false;
     send.classList.remove("is-loading");
     newChat.disabled = false;
-    webSearch.disabled = false;
+    modelPicker.disabled = !modelsLoaded;
+    updateWebSearchAvailability();
     sendLabel.textContent = "Send";
     messages.setAttribute("aria-busy", "false");
     input.focus();
@@ -389,4 +538,5 @@ form.addEventListener("submit", async (event) => {
 });
 
 checkHealth();
+loadModels();
 setInterval(checkHealth, 15000);
