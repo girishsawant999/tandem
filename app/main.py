@@ -11,6 +11,14 @@ from fastapi.responses import StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
 BOT_NAME = "Tandem"
+GROQ_FREE_CHAT_MODELS = (
+    "openai/gpt-oss-120b",
+    "openai/gpt-oss-20b",
+    "openai/gpt-oss-safeguard-20b",
+    "meta-llama/llama-prompt-guard-2-22m",
+    "meta-llama/llama-prompt-guard-2-86m",
+    "qwen/qwen3-32b",
+)
 BOT_PERSONA = (
     f"You are {BOT_NAME}, a practical AI assistant with a dry, lightly sarcastic wit. "
     "Use the fewest words that fully answer the question, usually one to three sentences. "
@@ -141,12 +149,15 @@ async def list_models():
     except APIError:
         raise HTTPException(status_code=502, detail="Available models could not be loaded.") from None
 
-    models = [
-        {"id": model.id, "name": model.id}
+    available_models = {
+        model.id: {"id": model.id, "name": model.id}
         for model in response.data
         if getattr(model, "active", True) and getattr(model, "type", "chat") == "chat"
-    ]
-    return {"models": models}
+        and not model.id.startswith(("whisper-", "canopylabs/orpheus-"))
+    }
+    for model_id in GROQ_FREE_CHAT_MODELS:
+        available_models.setdefault(model_id, {"id": model_id, "name": model_id})
+    return {"models": sorted(available_models.values(), key=lambda model: model["id"])}
 
 
 @app.post("/chat")

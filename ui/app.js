@@ -2,7 +2,12 @@
 const form = document.querySelector("#chat-form");
 const input = document.querySelector("#message");
 const webSearch = document.querySelector("#web-search");
-const modelPicker = document.querySelector("#model");
+const modelPicker = document.querySelector("#model-picker");
+const modelTrigger = document.querySelector("#model-trigger");
+const modelLabel = document.querySelector("#model-label");
+const modelMenu = document.querySelector("#model-menu");
+const modelOptions = document.querySelector("#model-options");
+const modelCount = document.querySelector("#model-count");
 const send = document.querySelector("#send");
 const sendLabel = send.querySelector(".send-label");
 const newChat = document.querySelector("#new-chat");
@@ -18,6 +23,7 @@ let contextSummary = "";
 let sending = false;
 let modelsLoaded = false;
 const DEFAULT_MODEL = "openai/gpt-oss-20b";
+let selectedModel = DEFAULT_MODEL;
 
 webSearch.checked = localStorage.getItem("tandem.webSearch") === "true";
 webSearch.addEventListener("change", () => {
@@ -28,12 +34,59 @@ updateWebSearchAvailability();
 
 function updateWebSearchAvailability() {
   webSearch.disabled =
-    sending || !modelPicker.value.startsWith("openai/gpt-oss-");
+    sending || !selectedModel.startsWith("openai/gpt-oss-");
 }
 
-modelPicker.addEventListener("change", () => {
-  localStorage.setItem("tandem.model", modelPicker.value);
+function setModelMenuOpen(open) {
+  modelMenu.hidden = !open;
+  modelTrigger.setAttribute("aria-expanded", String(open));
+}
+
+function selectModel(model) {
+  selectedModel = model;
+  modelLabel.textContent = model;
+  localStorage.setItem("tandem.model", model);
+  for (const option of modelOptions.querySelectorAll('[role="option"]')) {
+    const selected = option.dataset.model === model;
+    option.setAttribute("aria-selected", String(selected));
+  }
+  setModelMenuOpen(false);
   updateWebSearchAvailability();
+}
+
+modelTrigger.addEventListener("click", () => {
+  setModelMenuOpen(modelMenu.hidden);
+});
+
+modelOptions.addEventListener("click", (event) => {
+  const option = event.target.closest('[role="option"]');
+  if (option) selectModel(option.dataset.model);
+});
+
+modelOptions.addEventListener("keydown", (event) => {
+  const options = [...modelOptions.querySelectorAll('[role="option"]')];
+  const currentIndex = options.indexOf(document.activeElement);
+  let nextIndex;
+  if (event.key === "ArrowDown") nextIndex = (currentIndex + 1) % options.length;
+  if (event.key === "ArrowUp")
+    nextIndex = (currentIndex - 1 + options.length) % options.length;
+  if (event.key === "Home") nextIndex = 0;
+  if (event.key === "End") nextIndex = options.length - 1;
+  if (nextIndex !== undefined) {
+    event.preventDefault();
+    options[nextIndex]?.focus();
+  }
+});
+
+document.addEventListener("click", (event) => {
+  if (!modelPicker.contains(event.target)) setModelMenuOpen(false);
+});
+
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && !modelMenu.hidden) {
+    setModelMenuOpen(false);
+    modelTrigger.focus();
+  }
 });
 
 async function loadModels() {
@@ -57,26 +110,42 @@ async function loadModels() {
     if (!data.models.length) throw new Error("No chat models are available.");
 
     const savedModel = localStorage.getItem("tandem.model");
-    const selectedModel = data.models.some((model) => model.id === savedModel)
+    selectedModel = data.models.some((model) => model.id === savedModel)
       ? savedModel
       : data.models.some((model) => model.id === DEFAULT_MODEL)
         ? DEFAULT_MODEL
         : data.models[0].id;
-    modelPicker.replaceChildren(
+    modelLabel.textContent = selectedModel;
+    modelCount.textContent = `${data.models.length} ${
+      data.models.length === 1 ? "model" : "models"
+    } available`;
+    modelOptions.replaceChildren(
       ...data.models.map((model) => {
-        const option = document.createElement("option");
-        option.value = model.id;
-        option.textContent = model.name;
+        const option = document.createElement("button");
+        option.type = "button";
+        option.className = "model-option";
+        option.setAttribute("role", "option");
+        option.dataset.model = model.id;
+        option.setAttribute("aria-selected", String(model.id === selectedModel));
+        const name = document.createElement("span");
+        name.className = "model-option-name";
+        name.textContent = model.name;
+        const check = document.createElement("span");
+        check.className = "model-option-check";
+        check.setAttribute("aria-hidden", "true");
+        check.textContent = model.id === selectedModel ? "✓" : "";
+        option.append(name, check);
         return option;
       }),
     );
-    modelPicker.value = selectedModel;
     localStorage.setItem("tandem.model", selectedModel);
     modelsLoaded = true;
-    modelPicker.disabled = sending;
+    modelTrigger.disabled = sending;
     updateWebSearchAvailability();
   } catch (failure) {
-    modelPicker.disabled = true;
+    modelTrigger.disabled = true;
+    modelLabel.textContent = "Models unavailable";
+    modelCount.textContent = "Unavailable";
     error.textContent = `Could not load available models: ${failure.message}`;
     error.hidden = false;
   }
@@ -213,12 +282,26 @@ function appendInlineMarkdown(container, text) {
 }
 
 function parseTableRow(line) {
-  const cells = line
-    .trim()
-    .replace(/^\|/, "")
-    .replace(/\|$/, "")
-    .split(/(?<!\\)\|/);
-  return cells.map((cell) => cell.trim());
+  const source = line.trim();
+  const cells = [];
+  let cell = "";
+
+  for (let index = 0; index < source.length; index += 1) {
+    const character = source[index];
+    if (character === "\\" && ["|", "\\"].includes(source[index + 1])) {
+      cell += source[index + 1];
+      index += 1;
+    } else if (character === "|") {
+      if (index !== 0 && index !== source.length - 1) {
+        cells.push(cell.trim());
+        cell = "";
+      }
+    } else {
+      cell += character;
+    }
+  }
+  if (cell || !cells.length) cells.push(cell.trim());
+  return cells;
 }
 
 function isTableSeparator(line) {
@@ -412,14 +495,21 @@ form.addEventListener("submit", async (event) => {
   event.preventDefault();
   const message = input.value.trim();
   if (!message || sending) return;
-  const model = modelPicker.value;
+  if (!modelsLoaded) {
+    error.textContent =
+      "Models have not loaded. Please try again after they become available.";
+    error.hidden = false;
+    return;
+  }
+  const model = selectedModel;
   const searchEnabled =
     webSearch.checked && model.startsWith("openai/gpt-oss-");
   sending = true;
+  setModelMenuOpen(false);
   send.disabled = true;
   send.classList.add("is-loading");
   newChat.disabled = true;
-  modelPicker.disabled = true;
+  modelTrigger.disabled = true;
   updateWebSearchAvailability();
   sendLabel.textContent = "Thinking...";
   messages.setAttribute("aria-busy", "true");
@@ -528,7 +618,7 @@ form.addEventListener("submit", async (event) => {
     send.disabled = false;
     send.classList.remove("is-loading");
     newChat.disabled = false;
-    modelPicker.disabled = !modelsLoaded;
+    modelTrigger.disabled = !modelsLoaded;
     updateWebSearchAvailability();
     sendLabel.textContent = "Send";
     messages.setAttribute("aria-busy", "false");
