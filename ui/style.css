@@ -194,6 +194,30 @@ h2 {
   margin: 0 0 12px;
   padding-left: 24px;
 }
+.table-wrapper {
+  max-width: 100%;
+  margin: 14px 0;
+  overflow-x: auto;
+}
+.message.assistant .message-content table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.message.assistant .message-content th,
+.message.assistant .message-content td {
+  min-width: 100px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  vertical-align: top;
+}
+.message.assistant .message-content th {
+  background: #eae9e1;
+  font-family: "DM Sans", "Segoe UI", sans-serif;
+  font-weight: 600;
+}
 .message.assistant .message-content :not(pre) > code {
   padding: 1px 4px;
   border-radius: 3px;
@@ -308,11 +332,27 @@ textarea::placeholder {
   gap: 12px;
   margin-top: 10px;
 }
-.model,
+.model-picker,
 .shortcut,
 .web-search-toggle {
   font-size: 12px;
   color: var(--muted);
+}
+.model-picker {
+  max-width: min(250px, 55vw);
+  padding: 6px 26px 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--surface);
+  font-family: inherit;
+  cursor: pointer;
+}
+.model-picker:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.model-picker:disabled {
+  cursor: wait;
 }
 .composer-options {
   display: flex;
