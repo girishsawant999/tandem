@@ -47,7 +47,7 @@ Start the development server from the project root:
 python -m uvicorn app.main:app --reload
 ```
 
-Open <http://127.0.0.1:8000/> in a browser. The app uses `openai/gpt-oss-20b` by default and lets you choose from active chat models available to your Groq API key. The API health check is available at `/health`.
+Open <http://127.0.0.1:8000/> in a browser. The app uses `openai/gpt-oss-20b` by default and lets you choose from models returned for the Groq API key configured on the server, plus text-chat models shown in Groq's free-plan model list. Audio-only models are omitted because this app uses the text chat API. Model access and rate limits depend on your Groq account. The API health check is available at `/health`.
 
 ## Tests
 
